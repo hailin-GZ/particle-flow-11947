@@ -1,0 +1,371 @@
+# 萤潮 · 粒子流场实验室 —— 测试实录（本机实跑，Node v22.23.4 / Windows / Git Bash）
+# 生成方式：在项目根目录依次运行 node check.cjs、node verify.cjs、node evidence/ui-test.cjs
+# 时间：2026-12-31
+
+========================================================================
+$ node check.cjs
+========================================================================
+
+[A. 内核源码洁净度]
+  ok  core.js 不含 Math.random(
+  ok  core.js 不读取系统时钟
+  ok  index.html 不含 Math.random(
+
+[B. 确定性随机 mulberry32]
+  ok  同种子 2026 的 mulberry32 序列逐项相同
+  ok  种子 2027 的序列与 2026 不同
+  ok  mulberry32 输出落在 [0, 1)
+  ok  mulberry32(2026) 首个输出等于参考值 0.45540769933722913（0.45540769933722913）
+
+[C. 噪声与流场]
+  ok  flowStrength = 0 时流场恒为零向量
+  ok  流场连续性：0.25px 位移的 |ΔF| 最大 6.125 px/s < 10 px/s
+  ok  流场速率上界：flowStrength = 2 时 max|F| = 471.5 px/s < 480
+  ok  swirl = 1 为纯涡旋：max|F| = 170.000 ≤ TANGENT_SPEED(170)
+  ok  涡旋切向：正左方 vy = -170.0、正右方 vy = +170.0 px/s（屏幕坐标顺时针）
+  ok  旋度场确实有旋（涡量峰值 16.952 s⁻¹）
+  ok  旋度场近似无散：max|div F| = 0.03557 ≪ 涡量 16.952
+  ok  flowAt 同种子同点结果逐位相同
+  ok  种子 2027 的流场与 2026 不同
+  ok  flowAt 省略 seed 时缺省为 2026
+
+[D. 创建、粒子计数与环面边界]
+  ok  萤潮预设 240 颗粒子
+  ok  位置数组长度 = particleCount
+  ok  新建模拟步数为 0
+  ok  初始全部粒子在界内
+  ok  createSim() 无参：默认 240 颗、种子 2026
+  ok  createSim() 无参：缺省种子为 2026
+  ok  漩涡预设 360 颗粒子
+  ok  风蚀预设 300 颗粒子
+  ok  极端参数 600 颗 × 300 步：每一步每颗粒子都在 [0,1600)×[0,900) 内
+  ok  300 步后 inBounds = 600（全部在界内）
+  ok  位置范围 x∈[0.0,1599.8] y∈[0.0,900.0]
+  ok  右边界回绕：1599 + 9px → x = 8
+  ok  下边界回绕：899 + 9px → y = 8
+  ok  左边界回绕：0.5 − 4.5px → x = 1596
+  ok  上边界回绕：0.5 − 4.5px → y = 896
+
+[E. 阻尼与能量]
+  ok  阻尼越大 120 步能量越低（严格单调）：1393362 > 951905 > 605676 > 326543
+  ok  阻尼 0.1 的 120 步能量 < 无阻尼的 30%（23.4%）
+  ok  能量统计可复现
+  ok  收敛后再施加阻尼 0.1：能量由 1393362 降至 402436（< 40%）
+  ok  继续 120 步能量在稳态附近波动（402436 → 409078，变化 < 10%）
+  ok  带阻尼稳态下粒子仍在运动（平均速率 36.31 px/s）
+
+[F. 指针力]
+  ok  吸引：指针右侧的点受力指向指针（ax = -1211.1 px/s²）
+  ok  排斥：指针右侧的点受力背离指针（ax = +1211.1 px/s²）
+  ok  同点同强度下吸引与排斥加速度大小相等、方向相反
+  ok  关闭模式下指针加速度为零
+  ok  指针力随距离衰减（r=100 时 1211.1 > r=400 时 357.8）
+  ok  粒子与指针重合时加速度为零（无奇异）
+  ok  环面最短位移：指针 (10,450) 吸引其左邻 (1590,450) 时沿 +x 方向（ax = +1429.2）
+  ok  90 步后平均距指针：吸引 412.7 < 关闭 489.7（差值 > 25px）
+  ok  90 步后平均距指针：排斥 553.6 > 关闭 489.7（差值 > 25px）
+  ok  吸引与排斥的平均距离差 > 100px（141.0px）
+  ok  指针力度为 0 的吸引与关闭模式逐位等价
+
+[G. 校验和]
+  ok  hex32(0) 补零为 8 位十六进制
+  ok  hex32(0xffffffff) 按无符号 32 位处理
+  ok  初始校验和格式为 0x + 8 位小写十六进制且与数值一致（0xc0ea0988）
+  ok  同一量化格内微调（< 1/8 px）不改变校验和
+  ok  跨入相邻量化格（+1/8 px）改变校验和
+  ok  校验和随步数变化：第 0/1/2 步互不相同
+  ok  第 120 步校验和与第 0/2 步不同
+  ok  校验和为 [0, 2³²−1] 内的整数
+
+[H. 轨迹环形缓冲]
+  ok  初始无轨迹样本、头指针为 0
+  ok  第 1 步后样本数 1、头指针 1
+  ok  第 10 步后样本数 10、头指针 10
+  ok  第 120 步后缓冲饱和（80 条）、头指针回绕到 40
+  ok  最新样本等于粒子当前位置（逐位相等）
+  ok  次新样本为上一位置（与当前不同）
+  ok  全部 240 颗粒子的缓冲均已饱和到 80 条
+  ok  trailLength = 0 时不写入轨迹
+  ok  trailLength 调小不丢历史（样本数仍累加，绘制按 8 截断）
+
+[I. 参数钳制与 setParams]
+  ok  particleCount 10 → 钳到下限 60
+  ok  particleCount 9999 → 钳到上限 600
+  ok  particleCount 200.4 → 取整 200
+  ok  particleCount 200.5 → 取整 201
+  ok  particleCount 字符串 "300" → 回退默认值 240
+  ok  particleCount NaN → 回退默认值 240
+  ok  flowStrength −3 → 0
+  ok  flowStrength 9 → 2
+  ok  flowStrength Infinity → 回退默认值 1
+  ok  flowStrength 1.25 原样保留
+  ok  swirl 1.5 → 1
+  ok  swirl −1 → 0
+  ok  damping 0.5 → 0.1
+  ok  damping −0.2 → 0
+  ok  pointerStrength 2 → 1
+  ok  pointerX 9999 → 1600
+  ok  pointerX −10 → 0
+  ok  pointerY 5000 → 900
+  ok  attractor 非法值 "push" → 回退 off
+  ok  attractor "attract" 合法保留
+  ok  colorMode 非法值 "hue" → 回退 speed
+  ok  colorMode "life" 合法保留
+  ok  trailLength −5 → 0
+  ok  trailLength 200 → 80
+  ok  trailLength 12.7 → 13
+  ok  trailLength 12.4 → 12
+  ok  未知键（seed / foo）不会进入参数对象
+  ok  normalizeParams 返回新对象且默认值与 DEFAULTS 一致
+  ok  非法 attractor 回退到「当前值」而非默认值
+  ok  非法 swirl 回退到当前值 0.4
+  ok  setParams 返回 sim 自身
+  ok  非数量参数变更不重置步数（仍为 10）
+  ok  setParams：swirl 即时生效
+  ok  setParams：damping 9 被钳到 0.1
+  ok  stats.step 与 sim.step 同步
+  ok  外部 patch 对象之后被修改不影响 sim.params
+  ok  改 particleCount → 重新布撒、步数归零、数组长度 120
+  ok  改数量后的状态与「按新数量新建」逐位一致
+  ok  particleCount 未变化时不触发重置（重复设置同值安全）
+  ok  setParams(null / {}) 不改变状态
+
+[J. 重置]
+  ok  重置前：已推进 50 步，校验和已变化
+  ok  reset 返回 sim 自身
+  ok  重置后步数归零
+  ok  重置后校验和恢复为初始值（0xc0ea0988）
+  ok  重置后平均速率恢复为初始值
+  ok  重置保留当前参数（pointerX 仍为 300）
+  ok  重置后全部粒子的轨迹样本与年龄清零
+  ok  重置后重放 50 步 → 校验和与第一次 50 步逐位一致
+
+[K. 预设与 data.js 一致性]
+  ok  data.js 提供 3 个预设
+  ok  预设名称依次为 萤潮 / 漩涡 / 风蚀
+  ok  预设快捷键依次为 1 / 2 / 3
+  ok  预设 id 互不相同
+  ok  三个预设的种子均为 2026
+  ok  萤潮：参数键与 PARAM_SPEC 的 10 个键完全一致
+  ok  萤潮：参数全部在合法范围内（钳制后不变）
+  ok  萤潮：120 步校验和 = verified.checksum
+  ok  萤潮：120 步校验和十六进制 = 0x3c508a62
+  ok  萤潮：verified.steps 为 120
+  ok  萤潮：120 步平均速率 = 63.0493 px/s（表值 63.0493）
+  ok  萤潮：120 步能量 = 1221819.38 px²/s²（表值 1221819.38）
+  ok  萤潮：120 步后全部 240 颗粒子在界内
+  ok  萤潮：第 1 步与第 120 步校验和不同（0x262818b9 → 0x3c508a62）
+  ok  漩涡：参数键与 PARAM_SPEC 的 10 个键完全一致
+  ok  漩涡：参数全部在合法范围内（钳制后不变）
+  ok  漩涡：120 步校验和 = verified.checksum
+  ok  漩涡：120 步校验和十六进制 = 0xda43316a
+  ok  漩涡：verified.steps 为 120
+  ok  漩涡：120 步平均速率 = 156.1177 px/s（表值 156.1177）
+  ok  漩涡：120 步能量 = 9472065.29 px²/s²（表值 9472065.29）
+  ok  漩涡：120 步后全部 360 颗粒子在界内
+  ok  漩涡：第 1 步与第 120 步校验和不同（0xd986c152 → 0xda43316a）
+  ok  风蚀：参数键与 PARAM_SPEC 的 10 个键完全一致
+  ok  风蚀：参数全部在合法范围内（钳制后不变）
+  ok  风蚀：120 步校验和 = verified.checksum
+  ok  风蚀：120 步校验和十六进制 = 0xf84cef79
+  ok  风蚀：verified.steps 为 120
+  ok  风蚀：120 步平均速率 = 91.5958 px/s（表值 91.5958）
+  ok  风蚀：120 步能量 = 3710516.62 px²/s²（表值 3710516.62）
+  ok  风蚀：120 步后全部 300 颗粒子在界内
+  ok  风蚀：第 1 步与第 120 步校验和不同（0x9ced186f → 0xf84cef79）
+  ok  三个预设的 120 步校验和互不相同
+  ok  PARAMS 元数据的每个 key 都在 core.js PARAM_SPEC 中
+  ok  仅 pointerX / pointerY 不由面板控件直接编辑（由鼠标位置驱动）
+  ok  range 控件的 min/max 与 PARAM_SPEC 完全一致
+  ok  select 控件的选项值与 PARAM_SPEC 枚举完全一致
+  ok  每个控件都有中文标签
+  ok  枚举选项各有 3 项
+
+[L. 统计字段与交付文件]
+  ok  stats.step 为有限数（120）
+  ok  stats.count 为有限数（240）
+  ok  stats.time 为有限数（2）
+  ok  stats.meanSpeed 为有限数（63.04928913440289）
+  ok  stats.energySum 为有限数（1221819.378143102）
+  ok  stats.inBounds 为有限数（240）
+  ok  stats.checksum 为有限数（0x3c508a62）
+  ok  simulate(…, 120) 的 step/count/inBounds 正确
+  ok  120 步对应模拟时间 2.000 s（dt = 1/60 s）
+  ok  1 步对应模拟时间 1/60 s
+  ok  性能兜底：600 颗 × 300 步纯模拟耗时 35.7 ms < 3000 ms（300 步实时预算 5000 ms）
+  ok  性能用例结束后 600 颗粒子仍在界内
+  ok  index.html 通过相对路径加载 data.js
+  ok  index.html 通过相对路径加载 core.js
+  ok  index.html 中 data.js 先于 core.js 加载
+  ok  index.html 不引用任何外部网络资源（SVG 命名空间除外）
+  ok  standalone.html 不含任何外部 script 引用
+  ok  standalone.html 已内联 core.js（含 ParticleCore）
+  ok  standalone.html 已内联 data.js（含 PARTICLE_DATA）
+  ok  预设名称不含脚本结束标记
+
+173 checks passed
+
+========================================================================
+$ node verify.cjs
+========================================================================
+萤潮 · 粒子流场实验室 —— 独立复算（verify.cjs）
+复算器自带 PRNG / 值噪声 / 流场 / 指针力 / 步进 / 校验和；仅把 core.js 与 data.js 当作被比对对象。
+
+[1] 数据一致性（data.js）
+
+[2] 参数钳制独立复算（twinNormalize vs core.normalizeParams）
+  （共比对 12 组 patch × 10 键 × 2 种基准 + 每组键数校验）
+
+[3] 流场逐点复算（twin flow vs core.flowAt，容差 1e-6 px/s）
+  4 组参数 × 30 点 = 120 点，最大分量偏差 3.41e-12 px/s
+
+[4] 逐步复算：3 个预设 × 检查点 1 / 30 / 60 / 120 步（twin 独立步进 vs core.step）
+
+预设「萤潮」 yingchao · seed 2026 · 240 颗
+  step   1  checksum 0x262818b9（twin = core）  meanSpeed 28.6251 px/s  energy 227894.19  |Δspeed| 7.1e-15  |Δenergy| 1.2e-10
+  step  30  checksum 0x1b26b977（twin = core）  meanSpeed 63.8214 px/s  energy 1270425.40  |Δspeed| 7.1e-14  |Δenergy| 9.3e-10
+  step  60  checksum 0x04b7301f（twin = core）  meanSpeed 62.8739 px/s  energy 1202861.45  |Δspeed| 4.3e-14  |Δenergy| 2.3e-10
+  step 120  checksum 0x3c508a62（twin = core）  meanSpeed 63.0493 px/s  energy 1221819.38  |Δspeed| 1.2e-13  |Δenergy| 4.9e-9
+
+预设「漩涡」 vortex · seed 2026 · 360 颗
+  step   1  checksum 0xd986c152（twin = core）  meanSpeed 30.2625 px/s  energy 408525.16  |Δspeed| 7.1e-15  |Δenergy| 0.0e+0
+  step  30  checksum 0x982161e0（twin = core）  meanSpeed 160.9404 px/s  energy 9517114.31  |Δspeed| 0.0e+0  |Δenergy| 0.0e+0
+  step  60  checksum 0x67a224d1（twin = core）  meanSpeed 162.7359 px/s  energy 9883860.48  |Δspeed| 0.0e+0  |Δenergy| 0.0e+0
+  step 120  checksum 0xda43316a（twin = core）  meanSpeed 156.1177 px/s  energy 9472065.29  |Δspeed| 1.4e-13  |Δenergy| 0.0e+0
+
+预设「风蚀」 erosion · seed 2026 · 300 颗
+  step   1  checksum 0x9ced186f（twin = core）  meanSpeed 31.5510 px/s  energy 361450.40  |Δspeed| 3.6e-15  |Δenergy| 3.5e-10
+  step  30  checksum 0xfb1202ec（twin = core）  meanSpeed 114.0685 px/s  energy 5120791.62  |Δspeed| 0.0e+0  |Δenergy| 1.9e-9
+  step  60  checksum 0x59c85bbe（twin = core）  meanSpeed 104.1977 px/s  energy 4288797.02  |Δspeed| 1.3e-13  |Δenergy| 3.7e-9
+  step 120  checksum 0xf84cef79（twin = core）  meanSpeed 91.5958 px/s  energy 3710516.62  |Δspeed| 6.1e-13  |Δenergy| 2.4e-8
+
+[5] 交叉校验：不同种子、越界参数钳制、重放一致
+
+汇总：独立复算 vs data.js verified 表
+  预设   checksum(120 步)   meanSpeed(px/s)   energySum(px²/s²)   verified 表
+  萤潮   0x3c508a62        63.0493           1221819.38        0x3c508a62 / 63.0493 / 1221819.38
+  漩涡   0xda43316a        156.1177           9472065.29        0xda43316a / 156.1177 / 9472065.29
+  风蚀   0xf84cef79        91.5958           3710516.62        0xf84cef79 / 91.5958 / 3710516.62
+  独立实现与 core.js 的最大偏差：平均速率 6.11e-13 px/s，能量 2.42e-8 px²/s²（校验和逐位相等）
+
+结论
+  · 3 个预设 × 4 个检查点（1 / 30 / 60 / 120 步）的校验和、平均速率、能量、界内计数全部与独立复算一致；
+  · data.js 中 3 组 verified 表值均由独立实现复现；
+  · 复算器的 PRNG / 噪声 / 流场 / 指针力 / 步进 / 校验和 / 钳制均为自带实现；core.js 的同名函数只作为比对基准被调用，其返回值不作为复算输入。
+
+377 independent checks passed
+
+========================================================================
+$ node evidence/ui-test.cjs
+========================================================================
+
+[1] 加载与初始渲染
+ok 1 - index.html 通过相对路径加载 data.js 与 core.js
+ok 2 - 调试接口 window.__lab 就绪，模拟已创建
+ok 3 - 初始模拟 = 萤潮（种子 2026 / 240 颗）
+ok 4 - 预设条渲染 3 个按钮
+ok 5 - 6 个滑块及其读数 output 齐全
+ok 6 - 滑块均有对应 label
+ok 7 - 指针模式 / 着色模式两个下拉各含 3 个选项
+ok 8 - 播放 / 单步 / 重置 / 导出 四个按钮齐全
+ok 9 - 画布内部尺寸 1600×900（16:9）
+ok 10 - 初始预设「萤潮」高亮
+ok 11 - 初始控件回写：粒子数 240 / 读数「240 颗」
+
+[2] 播放循环、实时读数、暂停
+ok 12 - 默认自动播放：按钮显示「暂停」、状态「运行中」
+ok 13 - requestAnimationFrame 循环推进模拟（step = 17）
+ok 14 - 步数读数与 sim.step 同步（17）
+ok 15 - 校验和读数与内核一致（0x49a93cb2）
+ok 16 - FPS 读数已更新（54）
+ok 17 - 粒子数 / 平均速率 / 能量读数格式正确（57.5 px/s，1,032,067 px²/s²）
+ok 18 - 点击「暂停」→ 暂停态，按钮变「播放」
+ok 19 - 暂停期间步数冻结（step = 17）
+ok 20 - 暂停时 FPS 显示「—」
+
+[3] 单步与重置
+ok 21 - 点击「单步」恰好推进 1 步（17 → 18）
+ok 22 - 连点 3 次「单步」→ 步数 +3（20）
+ok 23 - 点击「重置」→ 步数归零
+ok 24 - 重置后校验和 = 萤潮初始值（0xc0ea0988）
+ok 25 - 重置提示出现：「已重置 · 按种子 2026 重新布撒 240 颗粒子 · 第 0 步」
+
+[4] 预设切换（点击）
+ok 26 - 点击「漩涡」：主题色 / 标题 / 英文名切换
+ok 27 - 漩涡参数生效：360 颗，滑块与读数同步
+ok 28 - 漩涡：指针吸引模式与 0.86 漩涡权重写入控件
+ok 29 - 漩涡：方向着色 / 48 步拖尾
+ok 30 - 切换后回到第 0 步、高亮转移到漩涡
+ok 31 - 画布说明随预设更新：「拖尾 48 步 · 按方向着色 · 指针吸引 · 流场 1.15×」
+ok 32 - 预设按钮 aria-pressed 同步
+
+[5] 滑块与下拉
+ok 33 - 拖动「流场强度」→ 1.5，读数「1.50×」
+ok 34 - 改非数量参数不重置步数（仍为 0）
+ok 35 - 再单步两次 → 步数 2
+ok 36 - 拖动「拖尾长度」→ 60，步数保持 2
+ok 37 - 拖动「阻尼」→ 0.1，读数「0.100」
+ok 38 - 拖动「漩涡权重」→ 0.4，读数「0.40」
+ok 39 - 拖动「指针力度」→ 0.9，读数「0.90」
+ok 40 - 粒子数改为 120 → 重新布撒、步数归零、读数 120
+ok 41 - 下拉选择「排斥」→ 参数生效、读数「排斥」
+ok 42 - 下拉选择「按年龄」→ 参数生效、读数「按年龄」
+
+[6] 指针位置
+ok 43 - pointermove(1200,300) → 指针世界坐标 (1200, 300)
+ok 44 - 越出画布的指针位置被钳制到 (1600, 900)
+ok 45 - 负坐标指针被钳制到 (0, 0)
+
+[7] 键盘快捷键
+ok 46 - 按键 3 → 预设「风蚀」（300 颗）
+ok 47 - 风蚀参数生效：指针排斥 / 14 步拖尾
+ok 48 - 按键 S → 单步 1 次（step = 1）
+ok 49 - 按键 R → 重置（step = 0）
+ok 50 - 按键 2 → 预设「漩涡」
+ok 51 - 按键 1 → 预设「萤潮」
+ok 52 - 空格 → 开始播放
+ok 53 - 播放中步数随 rAF 增长（step = 6）
+ok 54 - 再按空格 → 暂停，步数冻结（step = 6）
+ok 55 - 播放中按 S → 自动暂停并只推进 1 步（step = 9）
+ok 56 - 焦点在滑块上时按键 1 不触发预设切换
+
+[8] 导出 PNG
+ok 57 - 编码不可用 → 降级提示：「当前环境不支持导出 PNG（Canvas 编码不可用），请在桌面浏览器中打开后重试。」
+ok 58 - 导出失败不影响模拟状态与校验和
+ok 59 - 编码可用 → 触发 1 次下载
+ok 60 - 下载文件名 = 预设id-step步数-校验和.png：「yingchao-step9-b495252b.png」
+ok 61 - 下载链接为 blob URL
+ok 62 - 导出成功提示含文件大小：「已导出 PNG（2 KB）：yingchao-step9-b495252b.png」
+ok 63 - 导出前后模拟状态一致（导出只读当前帧）
+ok 64 - 按键 E 触发导出
+ok 65 - 实例一：无未捕获的页面错误
+ok 66 - 实例一：无 jsdomError
+
+[9] prefers-reduced-motion: reduce
+ok 67 - 实例二：检测到 prefers-reduced-motion: reduce
+ok 68 - 减少动态效果 → 初始静止，按钮显示「播放」
+ok 69 - 减少动态效果 → 显示静止启动说明条
+ok 70 - 状态胶囊显示「已暂停」
+ok 71 - reduce 模式下等待 180ms 步数仍为 0（未自动播放）
+ok 72 - reduce 模式下切换预设也不会自动开始（仍为第 0 步）
+ok 73 - 用户主动点击「播放」后开始演化（step = 6）
+ok 74 - reduce 模式下重置同样归零
+ok 75 - 实例二：无未捕获的页面错误
+ok 76 - 实例二：无 jsdomError
+
+[10] 地址栏深链（#预设id 或 #preset=预设id）
+ok 77 - #vortex 启动 → 直接以「漩涡」预设打开（360 颗）
+ok 78 - #vortex 启动 → 标题与预设高亮均为漩涡
+ok 79 - #vortex 启动 → 提示通过深链打开：「已通过地址栏深链打开预设「漩涡」」
+ok 80 - 地址栏 hash 保持 #vortex
+ok 81 - #vortex 实例：无未捕获错误 / jsdomError
+ok 82 - #preset=erosion 启动 → 直接以「风蚀」预设打开（300 颗）
+ok 83 - 启动后地址栏 hash 规范化为 #erosion（实际 #erosion）
+ok 84 - #preset=erosion 实例：无未捕获错误 / jsdomError
+ok 85 - #not-a-preset 未知深链 → 回退到默认预设「萤潮」
+ok 86 - 回退后地址栏 hash 写回 #yingchao（实际 #yingchao）
+ok 87 - 未知深链不显示「深链打开」提示
+ok 88 - 未知深链实例：无未捕获错误 / jsdomError
+
+总计：88 项通过，0 项失败
+UI TEST PASSED
